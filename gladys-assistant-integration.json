@@ -1,16 +1,18 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Info-Neige Montréal",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Snow removal status for your street in Montreal: \"move the car\" trigger",
+    "fr": "Intégration Info-Neige Montréal (snow removal) pour Gladys Assistant.",
+    "de": "Info-Neige Montréal (snow removal)-Integration für Gladys Assistant.",
+    "es": "Integración de Info-Neige Montréal (snow removal) para Gladys Assistant."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/gboulvin/gladys-info-neige-montreal-snow-removal:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
+  "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-info-neige-montreal-snow-removal/main/cover.png",
+  "categories": ["services"],
   "transports": ["local", "cloud"],
   "config_schema": [
     {
