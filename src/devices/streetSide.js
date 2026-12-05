@@ -29,10 +29,19 @@ const logger = createLogger({ name: DEVICE_TYPE });
 // fires nothing, to avoid duplicate alerts.
 let previous;
 let latest = null;
+// The last known planning of the street side and when it was read: the API
+// only returns the street sides changed since `fromDate`, so the next read
+// asks for the changes since then and keeps this one when ours is absent.
+let known = null;
+
+// Margin taken before the previous read, for an update stamped a little
+// before it was visible.
+export const READ_OVERLAP_MS = 15 * 60_000;
 
 export function resetState() {
   previous = undefined;
   latest = null;
+  known = null;
 }
 
 export function lastStatus() {
@@ -97,11 +106,16 @@ export const streetSide = {
  * Never fires a scene event: a scene action must not trigger scenes.
  */
 export async function readStatus(gladys, config, fetchOptions) {
-  const { code, updatedAt } = await fetchStreetStatus(
-    { token: config.token, coteRueId: config.cote_rue_id },
+  const coteRueId = config.cote_rue_id;
+  const readAt = fetchOptions?.now ?? Date.now();
+  const same = known?.coteRueId === coteRueId;
+  const result = await fetchStreetStatus(
+    { token: config.token, coteRueId, since: same ? known.readAt - READ_OVERLAP_MS : undefined },
     fetchOptions,
   );
-  const moveCar = mustMoveCar(code);
+  known = result.found || !same ? { ...result, coteRueId, readAt } : { ...known, readAt };
+  const { code, updatedAt, startsAt } = known;
+  const moveCar = mustMoveCar(code, startsAt);
   latest = { code, moveCar, updatedAt, label: statusLabel(code) };
   const ids = streetSide.featureIds(gladys, config);
   await gladys.publishState(ids.moveCar, moveCar ? 1 : 0);

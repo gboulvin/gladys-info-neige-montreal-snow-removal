@@ -21,7 +21,7 @@ test('refresh_status returns the declared outputs and fires no scene event', asy
   globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => answer([[42, 2]]) });
   const gladys = createFakeGladys();
   const outputs = await SCENE_ACTIONS.refresh_status(gladys, { config });
-  assert.deepEqual(outputs, { move_car: true, status_code: 2, status: 'Planned' });
+  assert.deepEqual(outputs, { move_car: true, status_code: 2, status: 'Scheduled' });
   const declared = manifest.scene_actions[0].outputs.map((o) => o.key);
   for (const key of Object.keys(outputs)) assert.ok(declared.includes(key));
   assert.equal(gladys.fake.sceneEvents.length, 0);

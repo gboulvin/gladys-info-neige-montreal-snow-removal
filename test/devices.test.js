@@ -8,6 +8,7 @@ import {
   MOVE_CAR_TRIGGER,
   STATUS_CHANGED_TRIGGER,
   onPoll,
+  readStatus,
   resetState,
   streetSide,
 } from '../src/devices/streetSide.js';
@@ -139,4 +140,29 @@ test('the poller retries a failed read at the next poll', async () => {
   await assert.rejects(pollDevice(gladys, device, config), /down/);
   fail = false;
   assert.equal(await pollDevice(gladys, device, config), true);
+});
+
+test('the next reads ask for the changes since the previous one and keep the last state', async () => {
+  resetState();
+  const gladys = createFakeGladys();
+  const fromDates = [];
+  const reply = (body, status = 200) => ({
+    fetchImpl: async (url) => {
+      fromDates.push(new URL(url).searchParams.get('fromDate'));
+      return { ok: true, status, text: async () => body };
+    },
+  });
+  const t0 = Date.UTC(2026, 11, 5, 12);
+  await readStatus(gladys, config, { ...reply(answer([[42, 2]])), now: t0 });
+  // Nothing changed since: the street side is absent, its state stays.
+  const status = await readStatus(gladys, config, { ...reply('', 204), now: t0 + 300_000 });
+  assert.equal(status.code, 2);
+  assert.equal(status.moveCar, true);
+  assert.deepEqual(fromDates, ['2026-11-28T12:00:00Z', '2026-12-05T11:45:00Z']);
+  // Another street side starts over with the full window.
+  await readStatus(gladys, normalizeConfig({ token: 'tok', cote_rue_id: 43 }), {
+    ...reply('', 204),
+    now: t0 + 600_000,
+  });
+  assert.equal(fromDates[2], '2026-11-28T12:10:00Z');
 });
