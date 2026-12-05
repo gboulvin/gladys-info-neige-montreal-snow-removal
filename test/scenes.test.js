@@ -28,6 +28,7 @@ test('refresh_status returns the declared outputs and fires no scene event', asy
 });
 
 test('refresh_status fails when not configured or when the service fails', async (t) => {
+  resetState();
   t.after(() => {
     globalThis.fetch = realFetch;
   });

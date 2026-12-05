@@ -10,6 +10,11 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The widget refresh button and the scene action no longer query the City more than once every 5 minutes per key: within that delay they republish the last known state.
+- After a long outage, the incremental read never asks for changes further back than 7 days.
+
 ## [1.2.0] - 2026-12-05
 
 ### Fixed
