@@ -166,3 +166,47 @@ test('the next reads ask for the changes since the previous one and keep the las
   });
   assert.equal(fromDates[2], '2026-11-28T12:10:00Z');
 });
+
+test('a widget or scene read within 5 minutes republishes the known state without a request', async () => {
+  resetState();
+  const gladys = createFakeGladys();
+  let calls = 0;
+  const reply = (body) => ({
+    fetchImpl: async () => {
+      calls += 1;
+      return { ok: true, status: 200, text: async () => body };
+    },
+  });
+  const t0 = Date.UTC(2026, 11, 5, 12);
+  await readStatus(gladys, config, { ...reply(answer([[42, 2]])), now: t0 });
+  const again = await readStatus(gladys, config, { ...reply(''), now: t0 + 60_000 });
+  assert.equal(calls, 1);
+  assert.equal(again.code, 2);
+  // The poller forces its read: it is already paced by poll_frequency.
+  await readStatus(
+    gladys,
+    config,
+    { ...reply(answer([[42, 1]])), now: t0 + 61_000 },
+    { force: true },
+  );
+  assert.equal(calls, 2);
+  // After 5 minutes the surfaces read again.
+  await readStatus(gladys, config, { ...reply(answer([[42, 1]])), now: t0 + 61_000 + 300_000 });
+  assert.equal(calls, 3);
+});
+
+test('after a long outage the read never asks further back than 7 days', async () => {
+  resetState();
+  const gladys = createFakeGladys();
+  const fromDates = [];
+  const reply = {
+    fetchImpl: async (url) => {
+      fromDates.push(new URL(url).searchParams.get('fromDate'));
+      return { ok: true, status: 204, text: async () => '' };
+    },
+  };
+  const t0 = Date.UTC(2026, 11, 5, 12);
+  await readStatus(gladys, config, { ...reply, now: t0 });
+  await readStatus(gladys, config, { ...reply, now: t0 + 10 * 86_400_000 });
+  assert.equal(fromDates[1], '2026-12-08T12:00:00Z');
+});

@@ -12,8 +12,8 @@ import {
   DEVICE_FEATURE_TYPES,
   DEVICE_POLL_FREQUENCIES,
 } from '@gladysassistant/integration-sdk';
-import { isConfigured } from '../config.js';
-import { fetchStreetStatus, mustMoveCar, statusLabel } from '../planifneige.js';
+import { isConfigured, MIN_POLL_FREQUENCY } from '../config.js';
+import { fetchStreetStatus, mustMoveCar, statusLabel, WINDOW_DAYS } from '../planifneige.js';
 
 const DEVICE_TYPE = 'street-side';
 const FEATURE = { MOVE_CAR: 'move-car', STATUS: 'status-code' };
@@ -104,16 +104,29 @@ export const streetSide = {
 /**
  * Read the service and publish the states. Throws when the service fails.
  * Never fires a scene event: a scene action must not trigger scenes.
+ *
+ * The City allows one read per key every 5 minutes: unless `force` is set (the
+ * poller, already paced by `poll_frequency`), a read asked sooner than that by
+ * the widget or a scene republishes the last known state without any request.
  */
-export async function readStatus(gladys, config, fetchOptions) {
+export async function readStatus(gladys, config, fetchOptions, { force = false } = {}) {
   const coteRueId = config.cote_rue_id;
   const readAt = fetchOptions?.now ?? Date.now();
   const same = known?.coteRueId === coteRueId;
-  const result = await fetchStreetStatus(
-    { token: config.token, coteRueId, since: same ? known.readAt - READ_OVERLAP_MS : undefined },
-    fetchOptions,
-  );
+  const fresh = same && readAt - known.readAt < MIN_POLL_FREQUENCY * 1000;
+  if (!force && fresh) {
+    return publish(gladys, config);
+  }
+  // Never ask further back than the full window, after a long outage.
+  const since = same
+    ? Math.max(known.readAt - READ_OVERLAP_MS, readAt - WINDOW_DAYS * 86_400_000)
+    : undefined;
+  const result = await fetchStreetStatus({ token: config.token, coteRueId, since }, fetchOptions);
   known = result.found || !same ? { ...result, coteRueId, readAt } : { ...known, readAt };
+  return publish(gladys, config);
+}
+
+async function publish(gladys, config) {
   const { code, updatedAt, startsAt } = known;
   const moveCar = mustMoveCar(code, startsAt);
   latest = { code, moveCar, updatedAt, label: statusLabel(code) };
@@ -131,7 +144,7 @@ export async function onPoll(gladys, config, fetchOptions) {
   if (!isConfigured(config)) {
     return;
   }
-  const status = await readStatus(gladys, config, fetchOptions);
+  const status = await readStatus(gladys, config, fetchOptions, { force: true });
   const before = previous;
   previous = { code: status.code, moveCar: status.moveCar };
   if (before === undefined) {
