@@ -1,50 +1,67 @@
 // -----------------------------------------------------------------------------
-// Client of the Planif-Neige public API of the City of Montreal (SOAP 1.0,
-// described by the public WSDL/XSD). One operation is enough here:
-// GetPlanificationInfosForDate returns, for every street side whose status
-// changed since `fromDate`, its status code and its labels.
+// Client of the snow removal API of the City of Montreal (Planif-Neige data,
+// "Street-Snow-Removal-API" v1.1, REST/JSON, published on
+// donnees.montreal.ca/dataset/deneigement). One resource is enough here:
+// GET /v1/street-planning returns, page by page, every street side whose
+// planning changed since `fromDate`, with its state and its dates.
 //
-// The service needs a token (request one from the City's open data page). The
-// request is built and the response read without any XML library: the schema
-// is flat and tiny, and the integration has a single runtime dependency.
+// The former SOAP service (v1.0, end of life on 15 April 2026) refuses the
+// keys the City now issues: "Accès refusé".
+//
+// The service needs an API key (request one each season from the City's open
+// data page). It travels in the `apikey` query parameter, the only place the
+// API accepts it: never log the request URL.
 // -----------------------------------------------------------------------------
 
 export const API_URL =
-  'https://servicesenligne2.ville.montreal.qc.ca/api/infoneige/InfoneigeWebService';
-const NAMESPACE = 'https://servicesenlignedev.ville.montreal.qc.ca';
+  'https://api.montreal.ca/api/public-works/operations/snow-removal/v1/street-planning';
 
-// A street side that was not modified recently is absent from the answer, so
-// the window must cover a planning announced several days ahead.
+// A street side that was not modified since `fromDate` is absent from the
+// answer: the first read looks this far back, the next ones only ask for what
+// changed since the previous read (see src/devices/streetSide.js).
 export const WINDOW_DAYS = 7;
+// The largest page the API serves. A 7-day window can hold the whole island
+// (42,000 street sides on 2026-12-05), hence the paging.
+export const PAGE_SIZE = 10_000;
+const MAX_PAGES = 10;
 const TIMEOUT_MS = 30_000;
 
-// Status codes of the API, with a label in each language. They are the codes
-// documented by the City (0 snowy ... 10 cleared).
+// States of the API (`state`), with a label in each language, from the table
+// of the City's documentation (v1.1, 2026-11-15).
 export const STATUS = {
-  0: { en: 'Snowy', fr: 'Enneigé', de: 'Verschneit', es: 'Con nieve' },
-  1: { en: 'Cleared', fr: 'Déneigé', de: 'Geräumt', es: 'Despejado' },
-  2: { en: 'Planned', fr: 'Planifié', de: 'Geplant', es: 'Planificado' },
-  3: { en: 'Rescheduled', fr: 'Replanifié', de: 'Neu geplant', es: 'Replanificado' },
-  4: {
-    en: 'Will be rescheduled',
-    fr: 'Sera replanifié',
-    de: 'Wird neu geplant',
-    es: 'Será replanificado',
+  0: { en: 'Snowy', fr: 'Enneigée', de: 'Verschneit', es: 'Con nieve' },
+  1: { en: 'Cleared', fr: 'Déneigée', de: 'Geräumt', es: 'Despejada' },
+  2: { en: 'Scheduled', fr: 'Planifiée', de: 'Geplant', es: 'Planificada' },
+  3: {
+    en: 'To be rescheduled',
+    fr: 'À replanifier',
+    de: 'Neu zu planen',
+    es: 'Por replanificar',
   },
+  4: { en: 'Rescheduled', fr: 'Replanifiée', de: 'Neu geplant', es: 'Replanificada' },
   5: {
     en: 'Loading in progress',
     fr: 'Chargement en cours',
     de: 'Verladung läuft',
     es: 'Carga en curso',
   },
-  10: { en: 'Clear', fr: 'Dégagé', de: 'Frei', es: 'Libre' },
+  9: {
+    en: 'Awaiting information',
+    fr: "En attente d'information",
+    de: 'Warten auf Informationen',
+    es: 'En espera de información',
+  },
+  10: { en: 'None', fr: 'Aucun', de: 'Keiner', es: 'Ninguno' },
 };
 
-// Codes for which parked cars are in the way: operation planned, rescheduled
-// or loading in progress.
-const MOVE_CAR_CODES = new Set([2, 3, 5]);
+// States for which parked cars are in the way: operation scheduled or loading
+// in progress. A street side to be rescheduled (3) or rescheduled (4) only is
+// when the City gave it new dates: the documentation sends replanning dates
+// with one of the two states and none with the other.
+const MOVE_CAR_CODES = new Set([2, 5]);
+const RESCHEDULE_CODES = new Set([3, 4]);
 
-// A street side absent from the answer has no recent operation.
+// A street side never seen in the answer has no recent operation.
 export const NO_INFO = {
   en: 'No operation',
   fr: 'Aucune opération',
@@ -61,88 +78,102 @@ export function statusLabel(code) {
   );
 }
 
-export function mustMoveCar(code) {
-  return MOVE_CAR_CODES.has(code);
+export function mustMoveCar(code, startsAt = null) {
+  return MOVE_CAR_CODES.has(code) || (RESCHEDULE_CODES.has(code) && Boolean(startsAt));
 }
 
-const escapeXml = (text) =>
-  String(text).replace(
-    /[<>&'"]/g,
-    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c],
-  );
-
-// ISO 8601 without milliseconds nor zone, the format the service expects.
-export function formatFromDate(now, days = WINDOW_DAYS) {
-  return new Date(now - days * 86_400_000).toISOString().slice(0, 19);
+// UTC, without milliseconds: YYYY-MM-DDTHH:MM:SSZ, the format the API expects.
+export function formatFromDate(time) {
+  return `${new Date(time).toISOString().slice(0, 19)}Z`;
 }
 
-export function buildRequest(token, fromDate) {
-  return (
-    '<?xml version="1.0" encoding="UTF-8"?>' +
-    '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">' +
-    `<soapenv:Body><ns:GetPlanificationInfosForDate xmlns:ns="${NAMESPACE}">` +
-    '<planificationInfosForDateRequest>' +
-    `<fromDate>${escapeXml(fromDate)}</fromDate>` +
-    `<tokenString>${escapeXml(token)}</tokenString>` +
-    '</planificationInfosForDateRequest>' +
-    '</ns:GetPlanificationInfosForDate></soapenv:Body></soapenv:Envelope>'
-  );
+// The API refuses a `fromDate` whose colons are not URL-encoded.
+export function buildUrl(token, fromDate, offset = 0) {
+  const query = new URLSearchParams({
+    fromDate,
+    limit: String(PAGE_SIZE),
+    offset: String(offset),
+    apikey: token,
+  });
+  return `${API_URL}?${query}`;
 }
 
-const tag = (xml, name) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1];
-
-const unescapeXml = (text) =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+// Error bodies: `{ error: { message, details: [{ message }] } }` from the API,
+// `{ message }` from its gateway (bad key: HTTP 401).
+function errorMessage(status, text) {
+  try {
+    const body = JSON.parse(text);
+    const message =
+      body?.error?.details?.[0]?.message ?? body?.error?.message ?? body?.message ?? null;
+    if (typeof message === 'string' && message !== '') {
+      return `HTTP ${status}: ${message}`;
+    }
+  } catch {
+    // not JSON
+  }
+  return `HTTP ${status}`;
+}
 
 /**
- * Read the answer for one street side.
- * @returns {{ code: number | null, updatedAt: string | null }}
+ * Read one page of the answer.
+ * @returns {{ items: object[], totalCount: number }}
  */
-export function parseResponse(xml, coteRueId) {
-  const fault = tag(xml, 'faultstring');
-  if (fault !== undefined) {
-    throw new Error(unescapeXml(fault));
+export function parsePage(text) {
+  if (text === '') {
+    return { items: [], totalCount: 0 };
   }
-  const status = tag(xml, 'responseStatus');
-  if (status === undefined) {
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
     throw new Error('unexpected answer from the service');
   }
-  // The service answers 0 on success.
-  if (Number(status) !== 0) {
-    throw new Error(unescapeXml(tag(xml, 'responseDesc') ?? `response status ${status}`));
+  if (!Array.isArray(body?.items)) {
+    throw new Error('unexpected answer from the service');
   }
-  for (const [block] of xml.matchAll(/<planificationInfo>[\s\S]*?<\/planificationInfo>/g)) {
-    if (Number(tag(block, 'coteRueId')) === coteRueId) {
-      return { code: Number(tag(block, 'codeStatus')), updatedAt: tag(block, 'dateMaj') ?? null };
-    }
-  }
-  return { code: null, updatedAt: null };
+  return { items: body.items, totalCount: Number(body.paging?.totalCount ?? body.items.length) };
 }
 
 /**
- * Fetch the status of a street side.
- * @param {{ token: string, coteRueId: number }} params
+ * Fetch the status of a street side, among the street sides changed since
+ * `since` (ms; default: WINDOW_DAYS back). Pages are read until the street
+ * side shows up.
+ * @param {{ token: string, coteRueId: number, since?: number }} params
  * @param {{ fetchImpl?: typeof fetch, now?: number }} [options] for the tests
+ * @returns {Promise<{ found: boolean, code: number | null, updatedAt: string | null, startsAt: string | null, endsAt: string | null }>}
  */
 export async function fetchStreetStatus(
-  { token, coteRueId },
+  { token, coteRueId, since },
   { fetchImpl = fetch, now = Date.now() } = {},
 ) {
-  const response = await fetchImpl(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: '' },
-    body: buildRequest(token, formatFromDate(now)),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const xml = await response.text();
-  // A SOAP fault comes with HTTP 500: read it before judging the HTTP code.
-  if (!response.ok && !xml.includes('faultstring')) {
-    throw new Error(`HTTP ${response.status}`);
+  const fromDate = formatFromDate(since ?? now - WINDOW_DAYS * 86_400_000);
+  let offset = 0;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const response = await fetchImpl(buildUrl(token, fromDate, offset), {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      // The key is in the URL, never in an answer; strip it all the same.
+      throw new Error(errorMessage(response.status, text).split(token).join('***'));
+    }
+    // 204: nothing changed since fromDate.
+    const { items, totalCount } = response.status === 204 ? parsePage('') : parsePage(text);
+    const item = items.find((entry) => Number(entry.streetSideId) === coteRueId);
+    if (item) {
+      return {
+        found: true,
+        code: Number(item.state),
+        updatedAt: item.updatedAt ?? null,
+        startsAt: item.startsAt ?? null,
+        endsAt: item.endsAt ?? null,
+      };
+    }
+    offset += items.length;
+    if (items.length === 0 || offset >= totalCount) {
+      break;
+    }
   }
-  return parseResponse(xml, coteRueId);
+  return { found: false, code: null, updatedAt: null, startsAt: null, endsAt: null };
 }

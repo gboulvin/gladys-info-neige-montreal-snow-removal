@@ -12,15 +12,15 @@ Snow removal status for your street in Montreal: "move the car" trigger
 
 Open the **Configuration** tab and fill in:
 
-- **API token**: the token the City of Montreal gives for the Planif-Neige API.
-- **Street side id**: the `coteRueId` of the street side where you park, found in the City's open data (snow removal dataset).
-- **Refresh interval**: how often the service is read (60 s to 1 h, 5 min by default).
+- **API key**: your own key (`apikey`) for the snow removal API of the City of Montreal, requested through the form linked from the [open data page](https://donnees.montreal.ca/dataset/deneigement). It is valid for one season (15 November to 15 April) and must be requested again each year; pick the production environment. The ConsumerID that comes with the key is not needed here.
+- **Street side id**: the `COTE_RUE_ID` of the street side where you park. Take it from the [static double GÉOBASE](https://donnees.montreal.ca/dataset/geobase-double-statique) of the current season (CSV file: filter on `NOM_VOIE`, the address range `DEBUT_ADRESSE` to `FIN ADRESSE` and `COTE`, right or left). The continuously updated GÉOBASE can give ids that differ from the API's.
+- **Refresh interval**: how often the service is read (5 min to 1 h, 5 min by default: the City allows one read every 5 minutes per key).
 
 Save, then press **Test the connection**. The service only covers Montreal; the integration talks to the online service (cloud), nothing is read on your local network.
 
 ## Usage
 
-Once the street side id is set, run a scan in Gladys and add the **Info-Neige** device. It has two read-only values: **Move the car** (1 when snow removal is planned, rescheduled or loading is in progress) and **Snow removal status** (the code of the City: 0 snowy, 1 cleared, 2 planned, 3 rescheduled, 4 will be rescheduled, 5 loading in progress, 10 clear). A street side with no recent operation keeps its last status code and shows **Move the car** at 0.
+Once the street side id is set, run a scan in Gladys and add the **Info-Neige** device. It has two read-only values: **Move the car** (1 when snow removal is scheduled or rescheduled to a date, or loading is in progress) and **Snow removal status** (the code of the City: 0 snowy, 1 cleared, 2 scheduled, 3 to be rescheduled, 4 rescheduled, 5 loading in progress, 9 awaiting information, 10 none). A street side to be rescheduled or rescheduled only turns **Move the car** on when the City gave it new dates. The API only returns the street sides that changed: the integration keeps the last known state between two reads.
 
 ## Scenes and dashboards
 
@@ -30,7 +30,9 @@ Once the street side id is set, run a scan in Gladys and add the **Info-Neige** 
 
 ## Limits
 
-The City's Planif-Neige API is limited by its token and by the data it publishes: a status can lag behind reality. Never rely on it alone to avoid a tow.
+The City's snow removal API depends on your key, valid for one season, and by the data it publishes: a status can lag behind reality. Never rely on it alone to avoid a tow.
+
+Data: City of Montreal, [CC BY 4.0](https://donnees.montreal.ca/pages/licence-d-utilisation) licence.
 
 ## Help
 

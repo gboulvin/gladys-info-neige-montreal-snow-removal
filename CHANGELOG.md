@@ -10,6 +10,17 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The integration now reads the City's current snow removal API (REST v1.1, `apikey`): the former SOAP service (v1.0, end of life on 15 April 2026) refuses the keys issued for the 2026-2027 season.
+- The pages of the answer are read until the street side shows up, then each read only asks for the changes since the previous one and keeps the last known state.
+- Status labels follow the City's v1.1 table (3 to be rescheduled, 4 rescheduled, 9 awaiting information, 10 none); a street side to be rescheduled or rescheduled only asks to move the car when it has new dates.
+
+### Changed
+
+- The refresh interval is at least 5 minutes, the limit set by the City per key (a lower saved value is raised).
+- Configuration and documentation: "API key" instead of "API token" (the ConsumerID is not needed), street side id taken from the static double GÉOBASE, link to it, data credit (CC BY 4.0).
+
 ## [1.1.0] - 2026-12-05
 
 ### Added
