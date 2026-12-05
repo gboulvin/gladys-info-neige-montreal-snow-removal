@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-05
+
 ### Fixed
 
 - The widget refresh button and the scene action no longer query the City more than once every 5 minutes per key: within that delay they republish the last known state.
@@ -46,6 +48,7 @@ the notes of the version's GitHub Release.
 
 - The template demo devices and the Open-Meteo weather example.
 
-[Unreleased]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/releases/tag/v1.1.0
