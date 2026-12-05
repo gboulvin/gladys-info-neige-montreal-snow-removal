@@ -13,5 +13,17 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Info-Neige Montréal integration, created from the Gladys JavaScript template.
+- Street side device with "Move the car" and snow removal status values, read from the City of Montreal Planif-Neige service (cloud, Canada).
+- Scene triggers `move_car_required` and `snow_removal_status_changed`, fired on transitions only.
+- Scene action `refresh_status`, "Test the connection" button and the `street_status` dashboard widget.
+- Manifest texts, messages and documentation in English, French, German and Spanish.
+
+### Changed
+
+- The SDK `@gladysassistant/integration-sdk` is already at its latest version (0.16.1).
+
+### Removed
+
+- The template demo devices and the Open-Meteo weather example.
 
 [Unreleased]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/commits/main
