@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
 ### Fixed
 
 - The integration now reads the City's current snow removal API (REST v1.1, `apikey`): the former SOAP service (v1.0, end of life on 15 April 2026) refuses the keys issued for the 2026-2027 season.
@@ -39,5 +41,6 @@ the notes of the version's GitHub Release.
 
 - The template demo devices and the Open-Meteo weather example.
 
-[Unreleased]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gboulvin/gladys-info-neige-montreal-snow-removal/releases/tag/v1.1.0
