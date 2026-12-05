@@ -1,6 +1,9 @@
 // Configuration filled in by the user from the manifest `config_schema`.
 // Defaults MUST stay consistent with the manifest `default` values.
 
+// The City allows one read of the API every 5 minutes per key.
+export const MIN_POLL_FREQUENCY = 300;
+
 export const DEFAULT_CONFIG = {
   // Seconds between two reads of the service (Gladys polls once a minute at
   // most: slower intervals skip polls, see createPoller).
@@ -19,7 +22,10 @@ export function normalizeConfig(raw = {}) {
     ...raw,
     token: typeof raw.token === 'string' ? raw.token.trim() : '',
     cote_rue_id: Number.isInteger(coteRueId) && coteRueId > 0 ? coteRueId : 0,
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
+    poll_frequency: Math.max(
+      MIN_POLL_FREQUENCY,
+      Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency) || DEFAULT_CONFIG.poll_frequency,
+    ),
   };
 }
 

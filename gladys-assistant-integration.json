@@ -25,10 +25,10 @@
         "es": "Primeros pasos"
       },
       "description": {
-        "en": "Reads the Planif-Neige service of the City of Montreal. You need an API token from the City and the id of your street side (coteRueId) found in the open data.",
-        "fr": "Lit le service Planif-Neige de la Ville de Montréal. Il faut un jeton d'API de la Ville et l'identifiant de votre côté de rue (coteRueId), présent dans les données ouvertes.",
-        "de": "Liest den Dienst Planif-Neige der Stadt Montreal. Sie brauchen ein API-Token der Stadt und die ID Ihrer Straßenseite (coteRueId) aus den offenen Daten.",
-        "es": "Lee el servicio Planif-Neige de la Ciudad de Montreal. Necesita un token de la API de la Ciudad y el id de su lado de la calle (coteRueId), en los datos abiertos."
+        "en": "Reads the snow removal API of the City of Montreal. You need your own API key from the City (one per season) and the id of your street side (COTE_RUE_ID) from the static double GÉOBASE.",
+        "fr": "Lit l'API de déneigement de la Ville de Montréal. Il faut votre propre clé d'API de la Ville (une par saison) et l'identifiant de votre côté de rue (COTE_RUE_ID) de la GÉOBASE double statique.",
+        "de": "Liest die Schneeräumungs-API der Stadt Montreal. Sie brauchen Ihren eigenen API-Schlüssel der Stadt (einen pro Saison) und die ID Ihrer Straßenseite (COTE_RUE_ID) aus der statischen GÉOBASE double.",
+        "es": "Lee la API de retirada de nieve de la Ciudad de Montreal. Necesita su propia clave de API de la Ciudad (una por temporada) y el id de su lado de la calle (COTE_RUE_ID) de la GÉOBASE double estática."
       },
       "links": [
         {
@@ -39,6 +39,15 @@
             "de": "Offene Daten: Schneeräumung",
             "es": "Datos abiertos: retirada de nieve"
           }
+        },
+        {
+          "url": "https://donnees.montreal.ca/dataset/geobase-double-statique",
+          "label": {
+            "en": "Static double GÉOBASE (street side ids)",
+            "fr": "GÉOBASE double statique (côtés de rue)",
+            "de": "Statische GÉOBASE double (Straßenseiten)",
+            "es": "GÉOBASE double estática (lados de calle)"
+          }
         }
       ]
     },
@@ -47,16 +56,16 @@
       "type": "secret",
       "required": true,
       "label": {
-        "en": "API token",
-        "fr": "Jeton d'API",
-        "de": "API-Token",
-        "es": "Token de la API"
+        "en": "API key",
+        "fr": "Clé d'API",
+        "de": "API-Schlüssel",
+        "es": "Clave de la API"
       },
       "description": {
-        "en": "Token given by the City of Montreal for the Planif-Neige API.",
-        "fr": "Jeton fourni par la Ville de Montréal pour l'API Planif-Neige.",
-        "de": "Token der Stadt Montreal für die Planif-Neige-API.",
-        "es": "Token de la Ciudad de Montreal para la API Planif-Neige."
+        "en": "The apikey the City of Montreal gave you for the snow removal API (the ConsumerID is not needed).",
+        "fr": "La clé (apikey) que la Ville de Montréal vous a remise pour l'API de déneigement (le ConsumerID est inutile).",
+        "de": "Der Schlüssel (apikey) der Stadt Montreal für die Schneeräumungs-API (die ConsumerID wird nicht gebraucht).",
+        "es": "La clave (apikey) que le dio la Ciudad de Montreal para la API de retirada de nieve (el ConsumerID no hace falta)."
       }
     },
     {
@@ -72,10 +81,10 @@
         "es": "Id del lado de la calle"
       },
       "description": {
-        "en": "The coteRueId of the street side where you park.",
-        "fr": "Le coteRueId du côté de rue où vous stationnez.",
-        "de": "Die coteRueId der Straßenseite, auf der Sie parken.",
-        "es": "El coteRueId del lado de la calle donde estaciona."
+        "en": "The COTE_RUE_ID of the street side where you park, from the static double GÉOBASE.",
+        "fr": "Le COTE_RUE_ID du côté de rue où vous stationnez, dans la GÉOBASE double statique.",
+        "de": "Die COTE_RUE_ID der Straßenseite, auf der Sie parken, aus der statischen GÉOBASE double.",
+        "es": "El COTE_RUE_ID del lado de la calle donde estaciona, de la GÉOBASE double estática."
       },
       "placeholder": {
         "en": "e.g. 12345678",
@@ -89,7 +98,7 @@
       "type": "number",
       "required": false,
       "default": 300,
-      "min": 60,
+      "min": 300,
       "max": 3600,
       "label": {
         "en": "Refresh interval (s)",
@@ -98,10 +107,10 @@
         "es": "Intervalo de actualización (s)"
       },
       "description": {
-        "en": "How often the service is read, in seconds (one minute minimum).",
-        "fr": "Fréquence de lecture du service, en secondes (une minute minimum).",
-        "de": "Wie oft der Dienst abgefragt wird, in Sekunden (mindestens eine Minute).",
-        "es": "Frecuencia de lectura del servicio, en segundos (mínimo un minuto)."
+        "en": "How often the service is read, in seconds (5 minutes minimum, the limit set by the City).",
+        "fr": "Fréquence de lecture du service, en secondes (5 minutes minimum, la limite fixée par la Ville).",
+        "de": "Wie oft der Dienst abgefragt wird, in Sekunden (mindestens 5 Minuten, Grenze der Stadt).",
+        "es": "Frecuencia de lectura del servicio, en segundos (mínimo 5 minutos, el límite de la Ciudad)."
       }
     }
   ],
